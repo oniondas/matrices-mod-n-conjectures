@@ -1,0 +1,758 @@
+\documentclass[12pt,reqno]{article}
+
+\usepackage[usenames]{color}
+\usepackage{amsmath,amssymb,amsthm,amsfonts,amscd}
+\usepackage{mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage[colorlinks=true,
+linkcolor=webgreen,
+filecolor=webbrown,
+citecolor=webgreen,
+urlcolor=webbrown]{hyperref}
+
+\definecolor{webgreen}{rgb}{0,.5,0}
+\definecolor{webbrown}{rgb}{.6,0,0}
+
+\setlength{\textwidth}{6.5in}
+\setlength{\oddsidemargin}{.1in}
+\setlength{\evensidemargin}{.1in}
+\setlength{\topmargin}{-.1in}
+\setlength{\textheight}{8.4in}
+
+\setlength{\parskip}{0.45em}
+\setlist{itemsep=0.3em, topsep=0.35em}
+\setlist[itemize]{label=$\bullet$}
+
+\newcommand{\seqnum}[1]{\href{https://oeis.org/#1}{\rm \underline{#1}}}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{conjecture}[theorem]{Conjecture}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\F}{\mathbb{F}}
+\newcommand{\M}{\mathrm{M}_2}
+
+\lstdefinestyle{lean}{
+  basicstyle=\ttfamily\small,
+  columns=fullflexible,
+  keepspaces=true,
+  breaklines=true,
+  frame=single,
+  framesep=6pt,
+  xleftmargin=6pt,
+  xrightmargin=6pt,
+  aboveskip=1em,
+  belowskip=1em,
+  literate={↔}{{$\leftrightarrow$}}1 {∣}{{$\mid$}}1 {Ω}{{$\Omega$}}1 {σ}{{$\sigma$}}1
+           {≤}{{$\le$}}1 {≠}{{$\ne$}}1 {∨}{{$\vee$}}1 {ℕ}{{$\mathbb{N}$}}1 {∑}{{$\Sigma$}}1
+           {×}{{$\times$}}1 {²}{{$^2$}}1 {ℤ}{{$\mathbb{Z}$}}1 {φ}{{$\varphi$}}1 {¬}{{$\neg$}}1 {→}{{$\to$}}1 {∈}{{$\in$}}1 {≥}{{$\ge$}}1 {⁴}{{$^4$}}1 {₀}{{$_0$}}1 {↪}{{$\hookrightarrow$}}1 {∀}{{$\forall$}}1 {∃}{{$\exists$}}1 {∧}{{$\wedge$}}1 {⊆}{{$\subseteq$}}1
+}
+
+\begin{document}
+
+% The journal inserts its logo here.
+
+\newcommand{\GL}{\mathrm{GL}_2}
+\newcommand{\SL}{\mathrm{SL}_2}
+\newcommand{\tr}{\operatorname{tr}}
+
+\begin{center}
+\vskip 1cm{\LARGE\bf Matrix Groups Modulo $n$ and Other\\
+\vskip .1in
+Conjectures from the OEIS}
+\vskip 1cm
+\large
+Shounak Das\\
+Department of Electronics \& Telecommunication Engineering\\
+Indian Institute of Engineering Science and Technology, Shibpur\\
+Howrah\\
+India\\
+\href{mailto:shounakdas.contact@gmail.com}{\tt shounakdas.contact@gmail.com}
+\end{center}
+
+\vskip .2 in
+
+\begin{abstract}
+We prove several conjectures recorded in the On-Line Encyclopedia of Integer Sequences (OEIS) about
+matrices and powers over the ring $\Z/n\Z$. The number of $\GL(\Z/n\Z)$-conjugacy classes contained in
+$\SL(\Z/n\Z)$ equals $\sum_{d\mid n} d\,N(n/d)$, where $N(m)$ is the number of square roots of $1$
+modulo $m$; this was conjectured by R.~Oudra in \seqnum{A364847}. The exponent of $\GL(\Z/p^e\Z)$ is
+$(p^2-1)p^e$, and the exponent of $\SL(\Z/p^e\Z)$ is $(p^2-1)p^e/2$ for odd $p$ and $3\cdot 2^e$ for
+$p=2$, as conjectured by J.~Song in \seqnum{A327568} and \seqnum{A327569}. We also observe that one
+consequence stated in \seqnum{A327568} fails at $n=4$. The least number of fourth powers summing to
+$-1$ in $\Z/n\Z$ is $15$ when $16\mid n$, is $7$ when $n\equiv 8\pmod{16}$, and is at most $4$ otherwise
+(\seqnum{A227784}). Finally, a simple counting lemma about binary digits gives the number of sign choices
+with $1\pm 3\pm 6\pm\dots\pm T(n)\equiv 0\pmod n$ when $n$ is a power of $2$ (\seqnum{A300307}), and the
+analogous formula in \seqnum{A300190}. All proofs are elementary. The exponent formulas, the fourth-power theorem and the signed-sum
+theorem have been formally verified in the Lean~4 proof assistant with the Mathlib library.
+\end{abstract}
+
+%=====================================================================
+\section{Introduction}
+%=====================================================================
+
+The On-Line Encyclopedia of Integer Sequences (OEIS) \cite{oeis} records many statements marked
+``Conjecture''. Many of them concern finite rings $\Z/n\Z$, and were found by computing the first few
+hundred terms of a sequence. In this paper we prove five such conjectures. Four of them are about
+$2\times 2$ matrices over $\Z/n\Z$ or about powers modulo $n$. The fifth is about signed sums modulo
+powers of $2$, and we include it because its proof is short and was formalized along with the others.
+
+The common pattern is the one familiar from counting problems modulo $n$. The Chinese remainder theorem
+reduces the question to prime powers $p^k$. The prime $p$ is handled by an argument over the finite field
+$\F_p$. Then a lifting step passes from $p$ to $p^k$, and the interesting behaviour appears at the
+prime $2$ or in the lifting step.
+
+\textbf{Conjugacy classes.} Let $a(n)$ be the number of conjugacy classes of $\GL(\Z/n\Z)$ that lie in
+$\SL(\Z/n\Z)$ (\seqnum{A364847}). R.~Oudra conjectured that
+\[
+a(n)=\sum_{d\mid n} d\,N(n/d),\qquad N(m)=\#\{x\in\Z/m\Z : x^2=1\}
+\]
+(the sequence $N$ is \seqnum{A060594}). We prove this in Section~\ref{sec:classes}
+(Theorem~\ref{thm:classes}). The proof uses the classical normal form for similarity classes of
+$2\times 2$ matrices over $\Z/p^k\Z$ \cite{aopv}. With that normal form, the determinant condition can be
+solved explicitly, and the count follows.
+
+\textbf{Exponents.} The exponent of a finite group is the least common multiple of the orders of its
+elements. J.~Song conjectured that the exponent of $\GL(\Z/p^e\Z)$ is $(p^2-1)p^e$ (\seqnum{A327568}) and
+that the exponent of $\SL(\Z/p^e\Z)$ is $(p^2-1)p^e/2$ for odd $p$ and $3\cdot 2^e$ for $p=2$
+(\seqnum{A327569}). We prove both in Section~\ref{sec:exp} (Theorem~\ref{thm:exp}). The cases
+$p\in\{2,3\}$ were computed by Andrica, R\u{a}dulescu and \c{T}urca\c{s} \cite{art}. Each entry adds
+that, if the conjecture holds, the exponent is divisible by $24$ (respectively $12$) for all $n>2$. The
+statement for $\SL$ is correct. The statement for $\GL$ fails at $n=4$, where the exponent is $12$, and
+$n=4$ is the only exception (Corollary~\ref{cor:div}).
+
+\textbf{Fourth powers.} Let $a(n)$ be the least number of fourth powers in $\Z/n\Z$ whose sum is $-1$
+(\seqnum{A227784}). We prove in Section~\ref{sec:fourth} that $a(n)=15$ if $16\mid n$, $a(n)=7$ if
+$n\equiv 8\pmod{16}$, and $a(n)\le 4$ otherwise (Theorem~\ref{thm:fourth}). The OEIS entry states the
+first case as ``$n\equiv 9\pmod{16}$''; the data ($a(9)=2$ and $a(16)=a(32)=15$) show that this is a typo
+for $16\mid n$. This sequence is the fourth-power analogue of the level of $\Z/n\Z$ (\seqnum{A227781}).
+
+\textbf{Signed sums.} Let $a(n)$ be the number of choices of signs with
+$1\pm 3\pm 6\pm\dots\pm T(n)\equiv 0\pmod n$, where $T(k)=k(k+1)/2$ (\seqnum{A300307}). S.~Manyama
+conjectured that $a(2^n)=2^{2^n-n}$. In Section~\ref{sec:signed} we prove a general counting theorem
+(Theorem~\ref{thm:signed}) that gives this formula, and also the formula $a(2^n)=2^{2^n-n}$ for
+$1\pm 2\pm 3\pm\dots\pm n\equiv 0\pmod n$ that is listed in \seqnum{A300190} without a proof or reference.
+
+The results of Sections~\ref{sec:exp}--\ref{sec:signed} at prime powers have been formalized in Lean~4
+\cite{lean4} with the Mathlib library \cite{mathlib}; Theorem~\ref{thm:classes} has not been formalized yet. See
+Section~\ref{sec:lean}. Each statement was also checked numerically.
+
+\textbf{Novelty.} The tools are classical: the Chinese remainder theorem, the normal form of
+\cite{aopv}, the structure of $\GL(\F_p)$, the Cauchy--Davenport theorem, and Hensel's lemma. We did not
+find any of the five statements proved in the literature or in the OEIS entries, but some of them may be
+known to specialists. Their value is that they settle open entries of the OEIS with short, complete, and
+formally checked arguments.
+
+\textbf{Notation.} For a commutative ring $R$, $\M(R)$ is the ring of $2\times 2$ matrices over $R$,
+$\GL(R)$ is its group of units, and $\SL(R)$ is the subgroup of determinant $1$. We write $I$ for the
+identity matrix, $\F_p=\Z/p\Z$, and $p^k\,\|\,n$ when $p^k\mid n$ but $p^{k+1}\nmid n$. Each section uses
+$a(n)$ for the sequence of the corresponding OEIS entry.
+
+\textbf{The Chinese remainder theorem.} If $\gcd(m,n)=1$, the ring isomorphism
+$\Z/mn\Z\cong\Z/m\Z\times\Z/n\Z$ induces isomorphisms
+\begin{gather*}
+\M(\Z/mn\Z)\cong\M(\Z/m\Z)\times\M(\Z/n\Z),\qquad \GL(\Z/mn\Z)\cong\GL(\Z/m\Z)\times\GL(\Z/n\Z),\\
+\SL(\Z/mn\Z)\cong\SL(\Z/m\Z)\times\SL(\Z/n\Z),
+\end{gather*}
+compatible with determinants and conjugation. We use this
+in every section.
+
+%=====================================================================
+\section{Conjugacy classes of \texorpdfstring{$\GL(\Z/n\Z)$}{GL2(Z/nZ)} in \texorpdfstring{$\SL(\Z/n\Z)$}{SL2(Z/nZ)}}\label{sec:classes}
+%=====================================================================
+
+Since $\SL(\Z/n\Z)$ is a normal subgroup of $\GL(\Z/n\Z)$, it is a union of conjugacy classes of
+$\GL(\Z/n\Z)$. Let $a(n)$ be the number of these classes (\seqnum{A364847}). Note that this is not the
+number of conjugacy classes of the group $\SL(\Z/n\Z)$ itself, which is in general larger because
+classes may split. The entry records $a(p)=p+2$ for odd primes $p$.
+
+\begin{theorem}\label{thm:classes}
+For every $n\ge 1$,
+\[
+a(n)=\sum_{d\mid n} d\,N(n/d),
+\]
+where $N(m)$ is the number of $x\in\Z/m\Z$ with $x^2=1$.
+\end{theorem}
+
+\begin{lemma}\label{lem:mult}
+Both sides of Theorem~\ref{thm:classes} are multiplicative functions of $n$.
+\end{lemma}
+
+\begin{proof}
+Let $\gcd(m,n)=1$. Under the isomorphisms of the Chinese remainder theorem, the conjugation action of
+$\GL(\Z/mn\Z)$ on $\SL(\Z/mn\Z)$ becomes the componentwise action of
+$\GL(\Z/m\Z)\times\GL(\Z/n\Z)$ on $\SL(\Z/m\Z)\times\SL(\Z/n\Z)$. The orbits of a product action are the
+products of orbits, so $a(mn)=a(m)a(n)$. The function $N$ is multiplicative by the Chinese remainder
+theorem, and so is $n\mapsto n$. Their Dirichlet convolution $\sum_{d\mid n} d\,N(n/d)$ is therefore
+multiplicative \cite{nz}.
+\end{proof}
+
+So it suffices to treat $n=p^k$ with $k\ge 1$. Throughout the rest of this section $p$ is a prime and,
+for $m\ge 0$, $R_m=\Z/p^m\Z$. An element of $R_m$ ($m\ge 1$) is a unit if and only if it is nonzero
+modulo $p$, and a matrix in $\M(R_m)$ is invertible if and only if its determinant is a unit.
+
+\subsection{The normal form}
+
+The following description of similarity classes in $\M(R_k)$ is classical. It is Theorem~2.2 of Avni,
+Onn, Prasad and Vaserstein \cite{aopv}, who give it for any local principal ideal ring. We include the
+short proof for completeness. For a matrix $B\in\M(R_m)$ with trace $t$ and determinant $\delta$, the
+companion matrix is
+\[
+C(t,\delta)=\begin{pmatrix}0&-\delta\\ 1&t\end{pmatrix}.
+\]
+
+\begin{lemma}[Cyclic matrices]\label{lem:cyclic}
+Let $m\ge 1$ and let $B\in\M(R_m)$ be a matrix that is not congruent to a scalar matrix modulo $p$. Then
+$B$ is conjugate under $\GL(R_m)$ to $C(\tr B,\det B)$. Consequently, two such matrices are conjugate if
+and only if they have the same trace and the same determinant.
+\end{lemma}
+
+\begin{proof}
+Let $\bar B$ be the reduction of $B$ modulo $p$, a non-scalar matrix over the field $\F_p$. Some vector
+$\bar v\in\F_p^2$ is not an eigenvector of $\bar B$: otherwise $e_1$, $e_2$ and $e_1+e_2$ would be
+eigenvectors, with eigenvalues $\alpha$, $\beta$, $\gamma$, and
+$\alpha e_1+\beta e_2=\gamma(e_1+e_2)$ forces $\alpha=\beta$, so $\bar B=\alpha I$. Hence
+$\det(\bar v\mid\bar B\bar v)\ne 0$. Let $v\in R_m^2$ be any lift of $\bar v$ and let $P=(v\mid Bv)$ be the
+matrix with columns $v$ and $Bv$. Then $\det P$ reduces to $\det(\bar v\mid \bar B\bar v)\ne 0$, so $P$
+is invertible. By the Cayley--Hamilton theorem (valid over any commutative ring),
+$B^2v=tBv-\delta v$ with $t=\tr B$ and $\delta=\det B$. So $BP=(Bv\mid B^2v)=P\,C(t,\delta)$, that is,
+$P^{-1}BP=C(t,\delta)$.
+
+For the last sentence: conjugate matrices have the same trace and determinant, and two matrices with the
+same trace and determinant are both conjugate to the same companion matrix.
+\end{proof}
+
+Fix $k\ge 1$. For $0\le j\le k$, let $K_j=\{0,1,\dots,p^j-1\}\subset\Z$; it maps bijectively onto $R_j$.
+The \emph{level} of $A\in\M(R_k)$ is the largest $j\in\{0,\dots,k\}$ such that $A$ is congruent modulo
+$p^j$ to a scalar matrix. Every matrix has level at least $0$, and the matrices of level $k$ are the
+scalar matrices. Since conjugation fixes scalar matrices and commutes with reduction modulo $p^j$, the
+level is a conjugacy invariant.
+
+\begin{proposition}[Normal form]\label{prop:normal}
+Let $A\in\M(R_k)$ have level $j<k$.
+\begin{enumerate}[label=(\alph*)]
+\item There is a unique $\lambda\in K_j$ with $A\equiv\lambda I\pmod{p^j}$, and a unique
+$B\in\M(R_{k-j})$ with $A=\lambda I+p^jB$ (here $p^jB$ means $p^j\tilde B$ for any lift $\tilde B$ of
+$B$ to $\M(R_k)$). The matrix $B$ is not congruent to a scalar matrix modulo $p$.
+\item Two matrices $A=\lambda I+p^jB$ and $A'=\lambda' I+p^{j}B'$ of the same level $j$ are conjugate in
+$\M(R_k)$ if and only if $\lambda=\lambda'$, $\tr B=\tr B'$ and $\det B=\det B'$ in $R_{k-j}$.
+\item For every $\lambda\in K_j$ and every $t,\delta\in R_{k-j}$, the matrix $\lambda I+p^jC(t,\delta)$
+has level exactly $j$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+(a) The residue of $\lambda$ modulo $p^j$ is determined by $A$ (look at a diagonal entry), so $\lambda$ is
+unique in $K_j$. The entries of $A-\lambda I$ are divisible by $p^j$, so $A-\lambda I=p^j\tilde B$ for some
+$\tilde B\in\M(R_k)$, and $p^jX=0$ in $\M(R_k)$ exactly when $X\equiv 0\pmod{p^{k-j}}$. So the
+reduction $B$ of $\tilde B$ modulo $p^{k-j}$ is well defined and unique. If $B\equiv\mu I\pmod p$, then
+$A\equiv(\lambda+p^j\mu)I\pmod{p^{j+1}}$, contradicting the maximality of $j$.
+
+(b) If $A'=PAP^{-1}$ with $P\in\GL(R_k)$, then $A'\equiv\lambda I\pmod{p^j}$, so $\lambda'=\lambda$ by
+uniqueness, and $p^jB'=A'-\lambda I=P(p^j\tilde B)P^{-1}$, so $B'=\bar PB\bar P^{-1}$, where $\bar P$ is the
+reduction of $P$ modulo $p^{k-j}$. Hence $B$ and $B'$ have the same trace and determinant. Conversely,
+suppose $\lambda=\lambda'$ and $B$, $B'$ have the same trace and determinant. By (a) and
+Lemma~\ref{lem:cyclic} (applied with $m=k-j\ge 1$), $B'=QBQ^{-1}$ for some $Q\in\GL(R_{k-j})$. Lift the
+entries of $Q$ to get $P\in\M(R_k)$. Its determinant is congruent to $\det Q$ modulo $p$, hence a unit, so
+$P\in\GL(R_k)$. Then $PAP^{-1}=\lambda I+p^jP\tilde BP^{-1}$, and $P\tilde BP^{-1}$ reduces to
+$QBQ^{-1}=B'$ modulo $p^{k-j}$, so $PAP^{-1}=A'$.
+
+(c) The matrix $C(t,\delta)$ has an off-diagonal entry equal to $1$, so it is not scalar modulo $p$. As in
+(a), $\lambda I+p^jC(t,\delta)$ is then not scalar modulo $p^{j+1}$, while it is scalar modulo $p^j$.
+\end{proof}
+
+\begin{remark}
+Proposition~\ref{prop:normal} shows that the classes of level $j<k$ correspond bijectively to triples
+$(\lambda,t,\delta)\in K_j\times R_{k-j}\times R_{k-j}$, so there are $p^j\cdot p^{2(k-j)}$ of them, and
+there are $p^k$ scalar classes. Summing gives $(p^{2k+1}-p^k)/(p-1)$ similarity classes in $\M(R_k)$,
+in agreement with \cite[Sec.~2.2]{aopv}. This is a useful check on the bookkeeping below.
+\end{remark}
+
+\subsection{The determinant condition}
+
+\begin{proof}[Proof of Theorem~\ref{thm:classes}]
+By Lemma~\ref{lem:mult} we may assume $n=p^k$ with $k\ge 1$. We count the classes of each level $j$
+that consist of matrices of determinant $1$, using the parametrization of
+Proposition~\ref{prop:normal}. Let $A=\lambda I+p^jC(t,\delta)$, where now $t,\delta$ denote integers
+representing elements of $R_{k-j}$. Then
+\begin{equation}\label{eq:det}
+\det A=\lambda^2+p^j\lambda t+p^{2j}\delta \quad\text{in } R_k.
+\end{equation}
+
+\emph{Level $j=0$.} Here $K_0=\{0\}$, so $\lambda=0$, and $A=C(t,\delta)$ with $t,\delta\in R_k$. The
+condition $\det A=1$ means $\delta=1$, and $t$ is arbitrary. This gives $p^k=p^k N(1)$ classes.
+
+\emph{Level $1\le j<k$.} Reducing \eqref{eq:det} modulo $p^j$ shows that $\det A=1$ forces
+$\lambda^2\equiv 1\pmod{p^j}$. Since $K_j$ maps bijectively to $R_j$, there are exactly $N(p^j)$ such
+$\lambda\in K_j$. Fix one, and write $1-\lambda^2=p^jc$ with $c\in\Z$. Then $\det A=1$ in $R_k$ if and
+only if $p^j(\lambda t+p^j\delta-c)\equiv 0\pmod{p^k}$, that is,
+\[
+\lambda t\equiv c-p^j\delta \pmod{p^{k-j}}.
+\]
+Since $j\ge 1$ and $\lambda^2\equiv 1\pmod p$, $\lambda$ is a unit modulo $p^{k-j}$. So for each of the
+$p^{k-j}$ values of $\delta\in R_{k-j}$ there is exactly one $t\in R_{k-j}$. This gives
+$p^{k-j}N(p^j)$ classes.
+
+\emph{Level $j=k$.} These are the scalar matrices $\lambda I$ with $\lambda\in R_k$ and $\lambda^2=1$:
+there are $N(p^k)=p^0N(p^k)$ classes.
+
+Adding the three cases,
+\[
+a(p^k)=\sum_{j=0}^{k}p^{k-j}N(p^j)=\sum_{d\mid p^k}d\,N(p^k/d). \qedhere
+\]
+\end{proof}
+
+\begin{corollary}\label{cor:classes}
+For odd primes $p$ and $k\ge 1$, $a(p^k)=p^k+2(p^k-1)/(p-1)$; in particular $a(p)=p+2$. For $p=2$,
+$a(2)=3$ and $a(2^k)=3\cdot 2^k-4$ for $k\ge 2$.
+\end{corollary}
+
+\begin{proof}
+For odd $p$, $N(1)=1$ and $N(p^j)=2$ for $j\ge 1$, since $\Z/p^j\Z$ has cyclic unit group. For $p=2$,
+$N(1)=N(2)=1$, $N(4)=2$ and $N(2^j)=4$ for $j\ge 3$ (the square roots of $1$ are $\pm1$ and
+$\pm1+2^{j-1}$). Substitute into $a(p^k)=\sum_{j=0}^kp^{k-j}N(p^j)$ and sum the geometric series.
+\end{proof}
+
+For example $a(9)=17$, $a(16)=44$ and $a(25)=37$, in agreement with the OEIS data.
+
+%=====================================================================
+\section{The exponents of \texorpdfstring{$\GL(\Z/n\Z)$}{GL2(Z/nZ)} and \texorpdfstring{$\SL(\Z/n\Z)$}{SL2(Z/nZ)}}\label{sec:exp}
+%=====================================================================
+
+For a finite group $G$ let $\exp G$ be its exponent. We use two elementary facts: if $H$ is a subgroup
+or a quotient of $G$ then $\exp H\mid\exp G$, and $\exp(G_1\times G_2)=\operatorname{lcm}(\exp G_1,\exp
+G_2)$. By the Chinese remainder theorem, the exponent of $\GL(\Z/n\Z)$ is the least common multiple of
+the exponents of $\GL(\Z/p^e\Z)$ over $p^e\,\|\,n$, and likewise for $\SL$; this is recorded in both
+OEIS entries.
+
+\begin{theorem}\label{thm:exp}
+Let $p$ be a prime and $e\ge 1$. Then
+\[
+\exp\GL(\Z/p^e\Z)=(p^2-1)p^e,
+\qquad
+\exp\SL(\Z/p^e\Z)=\begin{cases}(p^2-1)p^e/2,& p\text{ odd},\\ 3\cdot 2^e,& p=2.\end{cases}
+\]
+\end{theorem}
+
+The cases $p=2$ and $p=3$ are computed in \cite[Secs.~11.2--11.3]{art}. Theorem~\ref{thm:exp} proves the
+conjectures of J.~Song in \seqnum{A327568} and \seqnum{A327569}. We prove it with three lemmas.
+
+\begin{lemma}[Kernel of reduction]\label{lem:kernel}
+If $X\in\M(\Z/p^e\Z)$ and $X\equiv I\pmod p$, then $X^{p^{e-1}}=I$.
+\end{lemma}
+
+\begin{proof}
+We show that if $X=I+p^iY$ with $i\ge 1$, then $X^p=I+p^{i+1}Y'$ for some matrix $Y'$. By the binomial
+theorem (the matrices $I$ and $Y$ commute),
+$X^p=I+\sum_{r=1}^{p}\binom pr p^{ri}Y^r$. For $1\le r\le p-1$, $p\mid\binom pr$, so the term is divisible
+by $p^{1+ri}$, hence by $p^{i+1}$. For $r=p$, the term is divisible by $p^{pi}$, and $pi\ge 2i\ge i+1$.
+Starting from $i=1$ and applying this $e-1$ times gives $X^{p^{e-1}}=I+p^eY''=I$.
+\end{proof}
+
+\begin{lemma}[Orders over $\F_p$]\label{lem:field}
+Every $g\in\GL(\F_p)$ has order dividing $p-1$, $p^2-1$ or $p(p-1)$. Every $g\in\SL(\F_p)$ has order
+dividing $p-1$, $p+1$ or $2p$.
+\end{lemma}
+
+\begin{proof}
+Let $\chi(x)=x^2-tx+\delta$ be the characteristic polynomial of $g$, with $\delta=\det g\ne 0$.
+\begin{itemize}
+\item If $\chi$ is irreducible over $\F_p$, its roots are $\alpha$ and $\alpha^p$ in $\F_{p^2}$, they are
+distinct, and $g$ is diagonalizable over $\F_{p^2}$. Since $\alpha^{p^2-1}=1$, $g^{p^2-1}=I$. If
+$\delta=1$, then $\alpha^{p+1}=\alpha\cdot\alpha^p=\delta=1$, so $g^{p+1}=I$.
+\item If $\chi$ has two distinct roots $\alpha,\beta\in\F_p^\times$, then $g$ is diagonalizable over $\F_p$
+and $g^{p-1}=I$.
+\item If $\chi=(x-\lambda)^2$, then $g=\lambda(I+M)$ with $M^2=0$ by the Cayley--Hamilton theorem. Since
+$(I+M)^p=I+pM=I$ and $\lambda^{p-1}=1$, $g^{p(p-1)}=I$. If $\delta=1$ then $\lambda=\pm1$, and
+$g^{2p}=I$. \qedhere
+\end{itemize}
+\end{proof}
+
+\begin{lemma}[Large orders]\label{lem:large}
+Let $p$ be a prime and $e\ge 1$.
+\begin{enumerate}[label=(\alph*)]
+\item The matrix $J=\begin{pmatrix}1&1\\0&1\end{pmatrix}$ has order $p^e$ in $\SL(\Z/p^e\Z)$.
+\item $\GL(\F_p)$ has an element of order $p^2-1$.
+\item For odd $p$, $\SL(\F_p)$ has elements of orders $p-1$ and $p+1$. For $p=2$, it has an element of
+order $3$.
+\item Reduction modulo $p$ maps $\GL(\Z/p^e\Z)$ onto $\GL(\F_p)$ and $\SL(\Z/p^e\Z)$ onto $\SL(\F_p)$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(a) $J^r=\begin{pmatrix}1&r\\0&1\end{pmatrix}$. (b) Identify $\F_{p^2}$ with $\F_p^2$ by choosing a basis.
+Multiplication by a generator $\zeta$ of the cyclic group $\F_{p^2}^\times$ is an $\F_p$-linear map of
+order $p^2-1$ (a Singer cycle). (c) For a generator $g$ of $\F_p^\times$, $\operatorname{diag}(g,g^{-1})$
+has order $p-1$. The element $\eta=\zeta^{p-1}$ has norm $\eta^{p+1}=1$ and order $p+1$, and
+multiplication by $\eta$ has determinant equal to the norm of $\eta$, which is $1$. For $p=2$, take
+$\begin{pmatrix}0&1\\1&1\end{pmatrix}$. (d) Lift the entries of $\bar g$ to $\Z/p^e\Z$; the determinant
+of the lift is congruent to $\det\bar g\ne0$ modulo $p$, so the lift is invertible. If $\det\bar g=1$, the
+lift has determinant $u\equiv 1\pmod p$, a unit, and multiplying its first row by $u^{-1}$ gives a lift in
+$\SL(\Z/p^e\Z)$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:exp}]
+Let $G$ be $\GL(\Z/p^e\Z)$ or $\SL(\Z/p^e\Z)$, and let $M$ be $p(p^2-1)$ for $\GL$, $p(p^2-1)/2$ for $\SL$
+with $p$ odd, and $6$ for $\SL$ with $p=2$. By Lemma~\ref{lem:field}, $\bar g^M=I$ for every $g\in G$.
+For $\SL$ with odd $p$ this uses that $p-1$, $p+1$ and $2p$ all divide $p(p^2-1)/2$, since $8\mid p^2-1$.
+For $p=2$, $\SL(\F_2)=\GL(\F_2)$ has order $6$. So $g^M\equiv I\pmod p$, and
+Lemma~\ref{lem:kernel} gives $g^{Mp^{e-1}}=I$. Hence $\exp G$ divides $Mp^{e-1}$, which is the claimed
+value in each case.
+
+Conversely, $\exp G$ is divisible by the order $p^e$ of $J$ (Lemma~\ref{lem:large}(a)) and, by
+Lemma~\ref{lem:large}(d), by the exponent of the quotient $\GL(\F_p)$ or $\SL(\F_p)$. By
+Lemma~\ref{lem:large}(b),(c), this exponent is divisible by $p^2-1$ for $\GL$, by
+$\operatorname{lcm}(p-1,p+1)=(p^2-1)/2$ for $\SL$ with $p$ odd, and by $3$ for $\SL$ with $p=2$. Each of
+these numbers is coprime to $p$, so $\exp G$ is divisible by its product with $p^e$, which is again the
+claimed value.
+\end{proof}
+
+\begin{corollary}\label{cor:div}
+\begin{enumerate}[label=(\alph*)]
+\item $24$ divides $\exp\GL(\Z/n\Z)$ for every $n>2$ except $n=4$, where the exponent is $12$.
+\item $12$ divides $\exp\SL(\Z/n\Z)$ for every $n>2$.
+\end{enumerate}
+\end{corollary}
+
+\begin{proof}
+The exponent for $n$ is the least common multiple of the values in Theorem~\ref{thm:exp} over
+$p^e\,\|\,n$. For $p\ge 5$, $24\mid p^2-1$, so $24$ divides $(p^2-1)p^e$ and $12$ divides
+$(p^2-1)p^e/2$. For $p=3$ the values are $8\cdot 3^e$ and $4\cdot 3^e$. For $p=2$ both values equal
+$3\cdot 2^e$, which is divisible by $12$ when $e\ge 2$ and by $24$ when $e\ge 3$. If $n>2$, then either $n$
+has an odd prime factor, or $n=2^e$ with $e\ge 2$. In the first case both divisibilities hold. In the
+second case (b) holds, and (a) holds unless $e=2$; for $n=4$ the exponent of $\GL(\Z/4\Z)$ is
+$3\cdot 4=12$.
+\end{proof}
+
+So the remark ``If this is true, then 24 divides $a(n)$ for $n>2$'' in \seqnum{A327568} needs the
+exception $n=4$; the data of the entry indeed show $a(4)=12$. The corresponding remark in
+\seqnum{A327569} is correct.
+
+%=====================================================================
+\section{Sums of fourth powers equal to \texorpdfstring{$-1$}{-1}}\label{sec:fourth}
+%=====================================================================
+
+Let $a(n)$ be the least $s\ge 0$ such that $-1$ is a sum of $s$ fourth powers in $\Z/n\Z$
+(\seqnum{A227784}); $a(1)=0$. Parnami, Agrawal and Rajwade \cite{par} showed that for primes $p>29$,
+$a(p)=1$ if $p\equiv 1\pmod 8$ and $a(p)=2$ otherwise. The entry conjectures that $a(n)=15$ if
+$n\equiv 9\pmod{16}$, $a(n)=7$ if $n\equiv 8\pmod{16}$, and $a(n)\le 4$ otherwise. As noted in the
+introduction, ``$9$'' must be a typo for ``$0$''.
+
+\begin{theorem}\label{thm:fourth}
+For every $n\ge 1$: $a(n)=15$ if and only if $16\mid n$; $a(n)=7$ if and only if $n\equiv 8\pmod{16}$;
+and $a(n)\le 4$ in all other cases.
+\end{theorem}
+
+\begin{lemma}[Gluing]\label{lem:glue}
+If $n=\prod_i p_i^{k_i}$ is the prime factorization of $n>1$, then $a(n)=\max_i a(p_i^{k_i})$.
+\end{lemma}
+
+\begin{proof}
+A representation of $-1$ modulo $n$ reduces to one modulo each $p_i^{k_i}$, so $a(n)\ge a(p_i^{k_i})$.
+Conversely, let $s=\max_i a(p_i^{k_i})$. Since $0=0^4$, a representation with fewer than $s$ terms can be
+padded with zeros to exactly $s$ terms. Combining the representations modulo the $p_i^{k_i}$ term by term
+with the Chinese remainder theorem gives one modulo $n$ with $s$ terms.
+\end{proof}
+
+\begin{lemma}[Odd prime powers]\label{lem:oddp}
+For an odd prime $p$ and $k\ge 1$, $a(p^k)\le 4$.
+\end{lemma}
+
+\begin{proof}
+Let $A\subset\F_p$ be the set of fourth powers, including $0$. The map $x\mapsto x^4$ on $\F_p^\times$ is at
+most $4$-to-$1$, so $|A|\ge (p-1)/4+1$ and $4|A|-3\ge p$. The Cauchy--Davenport theorem
+\cite{nathanson} says $|X+Y|\ge\min(p,|X|+|Y|-1)$ for nonempty $X,Y\subseteq\F_p$. Applying it three
+times, $|A+A+A+A|\ge\min(p,4|A|-3)=p$. So $-1=x_1^4+x_2^4+x_3^4+x_4^4$ in $\F_p$, and some $x_i$, say
+$x_1$, is nonzero because $-1\ne 0$. The polynomial $f(x)=x^4+x_2^4+x_3^4+x_4^4+1\in\Z[x]$ has
+$f(x_1)\equiv 0$ and $f'(x_1)=4x_1^3\not\equiv 0\pmod p$. By Hensel's lemma \cite{nz}, $x_1$
+lifts to a root of $f$ modulo $p^k$, which gives a representation of $-1$ with $4$ terms modulo $p^k$.
+\end{proof}
+
+\begin{lemma}[Powers of $2$]\label{lem:two}
+$a(2)=1$, $a(4)=3$, $a(8)=7$, and $a(2^k)=15$ for $k\ge 4$.
+\end{lemma}
+
+\begin{proof}
+For odd $x$, $x^2\equiv 1\pmod 8$, so $x^4\equiv 1\pmod{16}$; for even $x$, $x^4\equiv 0\pmod{16}$. So
+modulo $16$, and hence modulo $8$ and $4$, every fourth power is $0$ or $1$. A sum of $s$ fourth powers
+is then congruent to an integer in $[0,s]$. Since $-1\equiv 15\pmod{16}$, $-1\equiv 7\pmod 8$ and
+$-1\equiv 3\pmod 4$, we get the lower bounds $a(2^k)\ge 15$ for $k\ge 4$, $a(8)\ge 7$ and $a(4)\ge 3$.
+The sums $1$, $1+1+1$ and $7\cdot 1$ show $a(2)\le 1$, $a(4)\le 3$, $a(8)\le 7$.
+
+For $k\ge 4$ we claim that every $r\equiv 1\pmod{16}$ is a fourth power modulo $2^k$. The group
+$(\Z/2^k\Z)^\times$ is isomorphic to $C_2\times C_{2^{k-2}}$ \cite{nz}, so the kernel of
+$x\mapsto x^4$ on it has $2\cdot 4=8$ elements and the image has $2^{k-1}/8=2^{k-4}$ elements. The image
+lies in the set of residues $\equiv 1\pmod{16}$, which also has $2^{k-4}$ elements, so the two sets are
+equal. Taking $r=-15$, we find $y$ with $y^4\equiv -15\pmod{2^k}$, and then
+$-1=14\cdot 1^4+y^4$ shows $a(2^k)\le 15$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:fourth}]
+For $n=1$, $a(1)=0$. For $n>1$, combine Lemma~\ref{lem:glue} with Lemmas~\ref{lem:oddp} and
+\ref{lem:two}. The contribution of the odd part is at most $4$, and the contribution of $2^k\,\|\,n$ is
+$15$ if $k\ge 4$, $7$ if $k=3$, and at most $3$ if $k\le 2$.
+\end{proof}
+
+%=====================================================================
+\section{Signed sums modulo powers of \texorpdfstring{$2$}{2}}\label{sec:signed}
+%=====================================================================
+
+Let $a(n)$ be the number of sign choices $\varepsilon_2,\dots,\varepsilon_n\in\{\pm1\}$ with
+\[
+T(1)+\varepsilon_2T(2)+\dots+\varepsilon_nT(n)\equiv 0\pmod n,\qquad T(k)=\tfrac{k(k+1)}{2}
+\]
+(\seqnum{A300307}). S.~Manyama conjectured that $a(2^n)=2^{2^n-n}$ for $n\ge 1$. We write $v_2$ for the
+$2$-adic valuation.
+
+\begin{lemma}[Binary basis]\label{lem:binary}
+Let $m\ge 0$ and let $b_0,\dots,b_{m-1}$ be integers with $v_2(b_s)=s$ for each $s$. Then for every
+integer $c$ there is exactly one subset $S\subseteq\{0,\dots,m-1\}$ with
+$\sum_{s\in S}b_s\equiv c\pmod{2^m}$.
+\end{lemma}
+
+\begin{proof}
+Existence, by induction on $m$; the case $m=0$ is trivial. Since $b_0$ is odd, exactly one of $c$ and
+$c-b_0$ is even. Call it $c'$, and put $0$ in $S$ if $c'=c-b_0$. The integers $b_1/2,\dots,b_{m-1}/2$ satisfy
+the hypothesis with $m-1$ terms, so by induction some subset of them has sum $\equiv c'/2\pmod{2^{m-1}}$.
+Doubling, the corresponding subset of $b_1,\dots,b_{m-1}$ has sum $\equiv c'\pmod{2^m}$. Uniqueness: there
+are $2^m$ subsets and $2^m$ residues, and every residue is attained, so the map from subsets to residues
+is a bijection.
+\end{proof}
+
+\begin{theorem}\label{thm:signed}
+Let $U$ be a finite set, $t:U\to\Z$, and $t_0\in\Z$. Suppose $U$ contains distinct elements
+$u_0,\dots,u_{m-1}$ with $v_2(t(u_s))=s$, and $t_0+\sum_{u\in U}t(u)$ is even. Then exactly $2^{|U|-m}$ of
+the $2^{|U|}$ sign choices $\varepsilon\in\{\pm1\}^U$ satisfy
+\[
+t_0+\sum_{u\in U}\varepsilon_u t(u)\equiv 0\pmod{2^{m+1}}.
+\]
+\end{theorem}
+
+\begin{proof}
+Let $S$ be the set of $u$ with $\varepsilon_u=-1$. The signed sum equals
+$\bigl(t_0+\sum_{U}t\bigr)-2\sum_{S}t=2\bigl(c-\sum_{S}t\bigr)$ with $c=\bigl(t_0+\sum_Ut\bigr)/2$. So the
+condition is $\sum_{u\in S}t(u)\equiv c\pmod{2^m}$. Choose the part of $S$ outside
+$\{u_0,\dots,u_{m-1}\}$ freely, in $2^{|U|-m}$ ways. By Lemma~\ref{lem:binary}, exactly one choice of the
+part of $S$ inside $\{u_0,\dots,u_{m-1}\}$ completes it.
+\end{proof}
+
+\begin{corollary}\label{cor:A300307}
+For $n\ge 1$, the number of sign choices with $1\pm 3\pm 6\pm\dots\pm T(2^n)\equiv 0\pmod{2^n}$ is
+$2^{2^n-n}$. This proves the conjecture in \seqnum{A300307}.
+\end{corollary}
+
+\begin{proof}
+For $n=1$ the two sums $1\pm 3$ are both even, so $a(2)=2$. Let $n\ge 2$ and $N=2^n$. Apply
+Theorem~\ref{thm:signed} with $U=\{2,\dots,N\}$, $t=T$, $t_0=T(1)=1$ and $m=n-1$. The basis is $u_0=2$,
+with $T(2)=3$, and $u_s=2^{s+1}-1$ for $1\le s\le n-2$, with $T(u_s)=2^s(2^{s+1}-1)$. These indices are
+distinct and lie in $U$. The total is $\sum_{k=1}^NT(k)=N(N+1)(N+2)/6$, which is even: $N(N+2)$ is
+divisible by $2^{n+1}$, and $6$ contains only one factor $2$. So the count is
+$2^{(N-1)-(n-1)}=2^{N-n}$.
+\end{proof}
+
+\begin{corollary}\label{cor:A300190}
+For $n\ge 2$, the number of sign choices with $1\pm 2\pm 3\pm\dots\pm 2^n\equiv 0\pmod{2^n}$ is
+$2^{2^n-n}$, as stated in \seqnum{A300190}.
+\end{corollary}
+
+\begin{proof}
+Use $U=\{2,\dots,N\}$ with $N=2^n$, $t(k)=k$, $t_0=1$, $m=n-1$, and the basis $u_0=3$ and $u_s=2^s$ for
+$1\le s\le n-2$. The total $N(N+1)/2$ is even because $4\mid N$.
+\end{proof}
+
+The same argument applies to other sequences of terms that contain a binary basis, for example the
+pentagonal numbers.
+
+%=====================================================================
+\section{Remarks on applications}\label{sec:app}
+%=====================================================================
+
+The results above are number-theoretic, but two of them have a direct reading in settings that appear
+in engineering. We record them as remarks; they are immediate consequences of the theorems and are not
+new results in those fields.
+
+\textbf{Cat-map scrambling.} The discrete Arnold cat map $(x,y)\mapsto A(x,y)\bmod N$ with
+$A\in\SL(\Z/N\Z)$ permutes the pixels of an $N\times N$ image. It is used as the permutation step of many
+image encryption schemes; a widely cited example is the scheme of Chen, Mao and Chui \cite{cmc}. Applying
+the map repeatedly restores the image after a number of rounds equal to the order of $A$. By
+Theorem~\ref{thm:exp} and the Chinese remainder theorem, every key $A\in\SL(\Z/N\Z)$ therefore has a period
+dividing $\exp\SL(\Z/N\Z)$, and this is the smallest number with that property. For example, for
+$N=256$ every key has period dividing $3\cdot 256=768$. For the classical cat matrix
+$\bigl(\begin{smallmatrix}1&1\\1&2\end{smallmatrix}\bigr)$ much sharper results are known: Dyson and
+Falk \cite{df} showed that its period is at most $3N$. Moreover, if $B=PAP^{-1}$ with
+$P\in\GL(\Z/N\Z)$, then $P$ is a bijection of $(\Z/N\Z)^2$ that carries the cycles of the permutation
+induced by $A$ onto those induced by $B$. So the cycle structure of the pixel permutation (its period,
+fixed points and orbit sizes) depends only on the $\GL(\Z/N\Z)$-conjugacy class of $A$, and by
+Theorem~\ref{thm:classes} at most $a(N)=\sum_{d\mid N}d\,N(N/d)$ different cycle structures occur. For
+$N=256$, Corollary~\ref{cor:classes} gives $a(256)=3\cdot 256-4=764$, while $|\SL(\Z/256\Z)|=3\cdot 2^{22}
+\approx 1.26\times 10^7$. This is only an upper bound: for $N\in\{4,8,9,16,25\}$ a direct computation
+gives $7$, $13$, $14$, $24$ and $16$ distinct cycle structures, against $a(N)=8$, $20$, $17$, $44$ and
+$37$. It concerns only the permutation step of such schemes, not their diffusion step.
+
+\textbf{Weighted checksums.} Writing $\varepsilon=1-2x$ with $x\in\{0,1\}$ turns signed sums into
+subset sums, which is how Theorem~\ref{thm:signed} was proved. In this form, Lemma~\ref{lem:binary} says
+that if the weights $w_1,\dots,w_r$ contain a binary basis $b_0,\dots,b_{m-1}$ ($v_2(b_s)=s$), then the
+checksum $\sum_i w_ix_i\bmod 2^m$ takes each of its $2^m$ values on exactly $2^{r-m}$ vectors
+$x\in\{0,1\}^r$. For the weights $1,2,\dots,n$ with $n+1=2^m$, whose binary basis is $1,2,4,\dots,2^{m-1}$,
+this is the fact that the Varshamov--Tenengolts single-deletion-correcting codes
+$\mathrm{VT}_a(n)=\{x:\sum_i ix_i\equiv a\pmod{n+1}\}$ all have the same size $2^n/(n+1)$ when $n+1$ is a
+power of $2$. That fact also follows from Sloane's formula for $|\mathrm{VT}_a(n)|$
+\cite[Thm.~2.2]{sloane}; the sizes of these codes were first studied by Varshamov and by Ginzburg (see
+\cite{sloane}). Lemma~\ref{lem:binary} extends the equal-size property to any weights containing a binary
+basis, such as the triangular or pentagonal numbers. Equal coset sizes alone do not give deletion
+correction, which depends on the specific weights $1,2,\dots,n$.
+
+%=====================================================================
+\section{Formal verification and numerical checks}\label{sec:lean}
+%=====================================================================
+
+Theorems~\ref{thm:exp}, \ref{thm:fourth} and \ref{thm:signed} and Corollaries~\ref{cor:A300307} and
+\ref{cor:A300190} have been formalized in Lean~4 \cite{lean4} (version 4.36) using the Mathlib library
+\cite{mathlib}. Corollary~\ref{cor:div}, which combines Theorem~\ref{thm:exp} with the Chinese remainder
+theorem, and Theorem~\ref{thm:classes} have not been formalized. The formal proofs contain no unproved
+steps (no \texttt{sorry}), and each main theorem depends only on the three standard axioms of Lean's
+foundations (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}). Each formal statement is
+the OEIS conjecture as worded, with the typo in \seqnum{A227784} corrected. Some proofs differ from the
+ones above in inessential ways. For example, the Lean proof of the upper bound in Theorem~\ref{thm:exp}
+uses that the characteristic polynomial of every $X\in\M(\F_p)$ divides $(X^{p^2}-X)^2$. The main formal
+statements are listed below. The Lean source and a Python script for the numerical checks are available
+at [repository URL].
+
+\begin{lstlisting}[style=lean]
+-- a n = Monoid.exponent (GL (Fin 2) (ZMod n)),  p prime
+theorem ExpGL2.A327568 (e : ℕ) (he : 1 ≤ e) : a (p^e) = (p^2 - 1) * p^e
+
+-- a n = Monoid.exponent (Matrix.SpecialLinearGroup (Fin 2) (ZMod n))
+theorem ExpSL2.A327569_odd (hodd : p ≠ 2) (e : ℕ) (he : 1 ≤ e) :
+    a (p^e) = (p^2 - 1) / 2 * p^e
+theorem ExpSL2.A327569_two (e : ℕ) (he : 1 ≤ e) : a (2^e) = 3 * 2^e
+
+-- level n = least s such that -1 is a sum of s fourth powers in ZMod n
+theorem A227784.level_eq_fifteen_iff (n : ℕ) [NeZero n] :
+    level n = 15 ↔ 16 ∣ n
+theorem A227784.level_eq_seven_iff (n : ℕ) [NeZero n] :
+    level n = 7 ↔ n % 16 = 8
+theorem A227784.level_le_four (n : ℕ) [NeZero n]
+    (h16 : ¬ 16 ∣ n) (h8 : n % 16 ≠ 8) : level n ≤ 4
+
+-- Theorem 5.2: the sign choices are encoded by the set S of minus signs
+theorem SignedSums.card_signed (m : ℕ) (t : ℕ → ℤ) (e : ℕ ↪ ℕ)
+    (hval : ∀ s < m, ∃ u, Odd u ∧ t (e s) = 2^s * u)
+    (U : Finset ℕ) (hJU : (range m).map e ⊆ U) (t₀ : ℤ)
+    (hev : 2 ∣ t₀ + ∑ k ∈ U, t k) :
+    (U.powerset.filter fun S =>
+      (2^(m+1) : ℤ) ∣ t₀ + ∑ k ∈ U, (if k ∈ S then -t k else t k)).card
+      = 2^(U.card - m)
+-- a n, b n = number of sign patterns with n | 1 +- 3 +- 6 +- ... +- T(n),
+-- resp. n | 1 +- 2 +- 3 +- ... +- n
+theorem SignedSums.A300307 (n : ℕ) (hn : 1 ≤ n) : a (2^n) = 2^(2^n - n)
+theorem SignedSums.A300190 (n : ℕ) (hn : 2 ≤ n) : b (2^n) = 2^(2^n - n)
+\end{lstlisting}
+
+Independently, brute-force programs recomputed each statement directly from the OEIS definitions:
+\begin{itemize}
+\item Theorem~\ref{thm:classes} for all $n\le 40$, by computing the orbits of the conjugation action of a
+generating set of $\GL(\Z/n\Z)$ on $\SL(\Z/n\Z)$; the values agree with the OEIS data;
+\item Theorem~\ref{thm:exp} for $p^e\in\{2,4,8,16,3,9,5,7,11\}$, by computing the order of every element;
+\item Theorem~\ref{thm:fourth} for $n\le 1000$;
+\item the counts of distinct cycle structures in Section~\ref{sec:app}, for $N\in\{4,8,9,16,25\}$, by
+computing the pixel permutation of every element of $\SL(\Z/N\Z)$;
+\item Corollaries~\ref{cor:A300307} and \ref{cor:A300190} against the OEIS data. The Lean definitions of
+$a$ and $b$ also reproduce the initial terms of the two entries.
+\end{itemize}
+
+\section*{Acknowledgments}
+
+The author used Anthropic's Claude to help find and develop the proofs and to formalize them in Lean~4
+with Mathlib. The author thanks the contributors to the OEIS entries discussed here, whose computations
+and conjectures made this work possible.
+
+\begin{thebibliography}{99}
+
+\bibitem{art}
+D.~Andrica, S.~R\u{a}dulescu, and G.~C.~\c{T}urca\c{s}, The exponent of a group: properties,
+computations and applications, in A.~M.~Raigorodskii and M.~Th.~Rassias, eds., \emph{Discrete
+Mathematics and Applications}, Springer Optim.\ Appl., Vol.~165, Springer, 2020, pp.~57--108,
+\href{https://doi.org/10.1007/978-3-030-55857-4_4}{doi:10.1007/978-3-030-55857-4\_4}.
+
+\bibitem{aopv}
+N.~Avni, U.~Onn, A.~Prasad, and L.~Vaserstein, Similarity classes of $3\times 3$ matrices over a local
+principal ideal ring, \emph{Comm.\ Algebra} \textbf{37} (2009), 2601--2615,
+\href{https://doi.org/10.1080/00927870902747266}{doi:10.1080/00927870902747266}.
+
+\bibitem{cmc}
+G.~Chen, Y.~Mao, and C.~K.~Chui, A symmetric image encryption scheme based on 3D chaotic cat maps,
+\emph{Chaos Solitons Fractals} \textbf{21} (2004), 749--761,
+\href{https://doi.org/10.1016/j.chaos.2003.12.022}{doi:10.1016/j.chaos.2003.12.022}.
+
+\bibitem{df}
+F.~J.~Dyson and H.~Falk, Period of a discrete cat mapping, \emph{Amer.\ Math.\ Monthly} \textbf{99}
+(1992), 603--614,
+\href{https://doi.org/10.1080/00029890.1992.11995900}{doi:10.1080/00029890.1992.11995900}.
+
+\bibitem{lean4}
+L.~de Moura and S.~Ullrich, The Lean 4 theorem prover and programming language, in
+\emph{Automated Deduction -- CADE 28}, Lecture Notes in Comput.\ Sci., Vol.~12699, Springer, 2021,
+pp.~625--635.
+
+\bibitem{mathlib}
+The mathlib Community, The Lean mathematical library, in \emph{Proceedings of the 9th ACM SIGPLAN
+International Conference on Certified Programs and Proofs (CPP 2020)}, ACM, 2020, pp.~367--381.
+
+\bibitem{nathanson}
+M.~B.~Nathanson, \emph{Additive Number Theory: Inverse Problems and the Geometry of Sumsets}, Graduate
+Texts in Mathematics, Vol.~165, Springer, 1996.
+
+\bibitem{nz}
+I.~Niven, H.~S.~Zuckerman, and H.~L.~Montgomery, \emph{An Introduction to the Theory of Numbers},
+5th edition, Wiley, 1991.
+
+\bibitem{oeis}
+OEIS Foundation Inc., \emph{The On-Line Encyclopedia of Integer Sequences}, \url{https://oeis.org}.
+
+\bibitem{par}
+J.~C.~Parnami, M.~K.~Agrawal, and A.~R.~Rajwade, On the 4-power Stufe of $p$-adic completions of
+algebraic number fields, \emph{Rend.\ Sem.\ Mat.\ Univ.\ Politec.\ Torino} \textbf{44} (1986), 141--153.
+
+\bibitem{sloane}
+N.~J.~A.~Sloane, On single-deletion-correcting codes, in K.~T.~Arasu and \'A.~Seress, eds., \emph{Codes and
+Designs}, Walter de Gruyter, 2002, pp.~273--291,
+\href{https://arxiv.org/abs/math/0207197}{arXiv:math/0207197}.
+
+\end{thebibliography}
+
+\bigskip
+\hrule
+\bigskip
+
+\noindent 2020 {\it Mathematics Subject Classification}: Primary 11A07; Secondary 20G40, 15B33, 11P05,
+03B35.
+
+\noindent \emph{Keywords:} OEIS conjecture, matrices over $\Z/n\Z$, similarity class, conjugacy class,
+exponent of a group, special linear group, sum of fourth powers, Cauchy--Davenport theorem, Hensel
+lifting, formal verification, Lean.
+
+\bigskip
+\hrule
+\bigskip
+
+\noindent\raggedright (Concerned with sequences \seqnum{A060594}, \seqnum{A227781}, \seqnum{A227784},
+\seqnum{A300190}, \seqnum{A300307}, \seqnum{A327568}, \seqnum{A327569}, and \seqnum{A364847}.)
+
+\bigskip
+\hrule
+\bigskip
+
+\end{document}
